@@ -82,9 +82,11 @@
   <label>Alertas no Telegram</label>
   <div id="tgStatus" class="mini"></div>
   <div class="btns"><a class="btn b1" id="btnTg" target="_blank">Conectar Telegram</a></div>
-  <label>Quanto você paga por 1.000 milhas (R$)</label>
-  <input id="fMilheiro" type="number" inputmode="decimal" step="0.5" placeholder="ex.: 18">
-  <div class="mini">Usado para mostrar até quantas milhas vale a pena trocar pelo preço em dinheiro. Fica salvo neste aparelho.</div>
+  <label>Quanto você paga por 1.000 milhas/pontos (R$)</label>
+  <div class="row"><span style="flex:0 0 90px">Smiles</span><input id="mSmiles" type="number" inputmode="decimal" step="0.5" placeholder="ex.: 18"></div>
+  <div class="row" style="margin-top:6px"><span style="flex:0 0 90px">LATAM Pass</span><input id="mLatam" type="number" inputmode="decimal" step="0.5" placeholder="ex.: 25"></div>
+  <div class="row" style="margin-top:6px"><span style="flex:0 0 90px">Azul</span><input id="mAzul" type="number" inputmode="decimal" step="0.5" placeholder="ex.: 15"></div>
+  <div class="mini">Para cada programa, o app mostra até quantas milhas vale a pena trocar pelo preço em dinheiro. Fica salvo neste aparelho.</div>
   <div id="admin" hidden>
     <label>Convidar pessoa (e-mail)</label>
     <div class="row"><input id="fConvite" type="email" placeholder="email@exemplo.com"><button class="btn b1" style="flex:0 0 auto" id="convidar">Convidar</button></div>
@@ -120,8 +122,9 @@ function linkCompra(o, pax) {
 }
 const AEROPORTO = { SAO: "GRU", BHZ: "CNF", RIO: "GIG" };
 const apt = (c) => AEROPORTO[c] || c;
-function getMilheiro() { try { return +localStorage.getItem("milheiro") || 0; } catch (e) { return 0; } }
-function setMilheiro(v) { try { localStorage.setItem("milheiro", String(v || "")); } catch (e) {} }
+const PROGRAMAS = [["smiles","Smiles","mSmiles"],["latam","LATAM Pass","mLatam"],["azul","Azul","mAzul"]];
+function getMilheiro(p) { try { return +localStorage.getItem("milheiro_" + p) || 0; } catch (e) { return 0; } }
+function setMilheiro(p, v) { try { localStorage.setItem("milheiro_" + p, String(v || "")); } catch (e) {} }
 function linksMilhas(o, pax) {
   const de = apt(o.origem), para = apt(o.destino);
   const ms = (iso) => new Date(iso + "T12:00:00").getTime();
@@ -138,14 +141,17 @@ function linksMilhas(o, pax) {
   return { smiles, latam, azul };
 }
 function blocoMilhas(o, pax) {
-  const l = linksMilhas(o, pax), mil = getMilheiro(), total = +o.preco * pax;
-  const conta = mil > 0
-    ? `Milhas compensam se custarem <b>até ${Math.floor(total / mil).toLocaleString("pt-BR")} mil milhas</b> + taxas${pax > 1 ? ` (total para ${pax})` : ""}, pagando R$ ${mil.toLocaleString("pt-BR")} o milheiro.`
-    : `Informe em ⚙️ Ajustes quanto você paga no milheiro e eu calculo até quantas milhas compensa.`;
-  return `<div class="milhas"><div class="mini">✈️ ${conta}</div>
-    <div class="btns"><a class="btn b2" href="${l.smiles}" target="_blank" rel="noopener">Smiles</a>
-    <a class="btn b2" href="${l.latam}" target="_blank" rel="noopener">LATAM Pass</a>
-    <a class="btn b2" href="${l.azul}" target="_blank" rel="noopener">Azul</a></div></div>`;
+  const l = linksMilhas(o, pax), total = +o.preco * pax;
+  const algum = PROGRAMAS.some(([p]) => getMilheiro(p) > 0);
+  const botoes = PROGRAMAS.map(([p, nome]) => {
+    const mil = getMilheiro(p);
+    const lim = mil > 0 ? `<div class="mini" style="margin-top:4px">até <b>${Math.floor(total / mil).toLocaleString("pt-BR")} mil</b></div>` : "";
+    return `<div style="flex:1;text-align:center"><a class="btn b2" style="display:block" href="${l[p]}" target="_blank" rel="noopener">${nome}</a>${lim}</div>`;
+  }).join("");
+  const txt = algum
+    ? `Milhas compensam se custarem até o valor abaixo de cada programa, + taxas${pax > 1 ? ` (total para ${pax})` : ""}.`
+    : `Informe em ⚙️ Ajustes quanto você paga no milheiro de cada programa e eu calculo até quantas milhas compensa.`;
+  return `<div class="milhas"><div class="mini">✈️ ${txt}</div><div class="btns">${botoes}</div></div>`;
 }
 function linkGoogle(o) {
   const q = `Flights from ${o.origem} to ${o.destino} on ${o.ida} through ${o.volta}`;
@@ -278,7 +284,7 @@ $("#salvar").onclick = async () => {
 // ---------- ajustes ----------
 $("#btnConfig").onclick = async () => {
   $("#sheetConfig").classList.add("on");
-  $("#fMilheiro").value = getMilheiro() || "";
+  PROGRAMAS.forEach(([p, , id]) => $("#" + id).value = getMilheiro(p) || "");
   $("#tgStatus").textContent = perfil?.telegram_chat_id ? "✅ Conectado. Os alertas chegam no seu Telegram." : "Ainda não conectado.";
   $("#btnTg").href = `https://t.me/${CONFIG.botUsuario}?start=${perfil?.codigo_telegram || ""}`;
   $("#btnTg").textContent = perfil?.telegram_chat_id ? "Reconectar Telegram" : "Conectar Telegram";
@@ -293,7 +299,7 @@ $("#convidar").onclick = async () => {
   $("#fConvite").value = ""; $("#btnConfig").onclick();
   alert(`Convite liberado. Mande o link do app para ${email}: ${location.href.split("#")[0]}`);
 };
-$("#fMilheiro").onchange = () => { setMilheiro(+$("#fMilheiro").value || ""); listar(); };
+PROGRAMAS.forEach(([p, , id]) => $("#" + id).onchange = () => { setMilheiro(p, +$("#" + id).value || ""); listar(); });
 $("#sair").onclick = async () => { await sb.auth.signOut(); $("#sheetConfig").classList.remove("on"); tela(); };
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".sheet").classList.remove("on"));
 document.querySelectorAll(".sheet").forEach(s => s.onclick = (e) => { if (e.target === s) s.classList.remove("on"); });
