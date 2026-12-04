@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Passagens Manaus</title>
+<meta name="theme-color" content="#0b5cff">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Passagens">
+<style>
+  :root{--bg:#f4f6fb;--card:#fff;--txt:#14181f;--sub:#667085;--pri:#0b5cff;--ok:#12a150;--bd:#e4e7ee;--r:16px}
+  @media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--txt:#eef1f6;--sub:#9aa3b2;--bd:#262c36}}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 18px 10px;display:flex;align-items:center;justify-content:space-between}
+  h1{font-size:22px;margin:0}
+  .sub{color:var(--sub);font-size:13px}
+  main{padding:0 14px;max-width:640px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:16px;margin:12px 0}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .dest{font-size:18px;font-weight:700}
+  .preco{font-size:28px;font-weight:800;letter-spacing:-.5px}
+  .tag{display:inline-block;font-size:12px;padding:3px 8px;border-radius:99px;background:#e7f6ee;color:var(--ok);font-weight:600}
+  .tag.n{background:#eef1f6;color:var(--sub)}
+  .btns{display:flex;gap:8px;margin-top:12px}
+  .btn{flex:1;text-align:center;border:0;border-radius:12px;padding:12px;font-weight:700;font-size:15px;text-decoration:none;cursor:pointer}
+  .b1{background:var(--pri);color:#fff}.b2{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}
+  .b3{background:transparent;color:var(--sub);border:1px solid var(--bd);flex:0 0 auto;padding:12px 14px}
+  .mini{font-size:14px;color:var(--sub)}
+  details summary{cursor:pointer;color:var(--pri);font-size:14px;margin-top:10px;list-style:none}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+  td{padding:7px 4px;border-top:1px solid var(--bd)} td.r{text-align:right;font-weight:700}
+  td a{color:var(--pri);text-decoration:none}
+  .fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));background:var(--pri);color:#fff;border:0;border-radius:99px;padding:15px 20px;font-weight:700;font-size:16px;box-shadow:0 6px 20px rgba(11,92,255,.35)}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:10}
+  .sheet.on{display:flex}
+  .sheet>div{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+  label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+  input,select{width:100%;padding:12px;border:1px solid var(--bd);border-radius:12px;font-size:16px;background:var(--bg);color:var(--txt)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .chip{padding:8px 12px;border:1px solid var(--bd);border-radius:99px;font-size:14px;background:var(--bg);cursor:pointer}
+  .sug{border:1px solid var(--bd);border-radius:12px;margin-top:4px;overflow:hidden}
+  .sug div{padding:10px 12px;border-top:1px solid var(--bd);cursor:pointer}.sug div:first-child{border-top:0}
+  .center{text-align:center;padding:40px 10px}
+  .icon{background:none;border:0;font-size:22px;color:var(--txt);cursor:pointer}
+  svg.spark{width:100%;height:46px;margin-top:10px}
+  .msg{padding:12px;border-radius:12px;background:#fff4e5;color:#8a5300;font-size:14px;margin:12px 0}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>✈️ Passagens</h1><div class="sub" id="quem"></div></div>
+  <button class="icon" id="btnConfig" title="Ajustes" hidden>⚙️</button>
+</header>
+<main id="app"><div class="center sub">Carregando…</div></main>
+<button class="fab" id="btnNovo" hidden>+ Destino</button>
+
+<div class="sheet" id="sheetNovo"><div>
+  <div class="row"><b style="font-size:18px">Acompanhar destino</b><button class="icon" data-close>✕</button></div>
+  <label>Para onde? (cidade ou código do aeroporto)</label>
+  <input id="fDestino" placeholder="Ex.: Brasília, São Paulo, Miami" autocomplete="off">
+  <div class="sug" id="sug" hidden></div>
+  <div class="chips" id="atalhos"></div>
+  <div class="grid2">
+    <div><label>Saindo de</label><input id="fOrigem" value="MAO" maxlength="3"></div>
+    <div><label>Passageiros</label><select id="fPax"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
+  </div>
+  <label>Quantas noites? (deixe em branco para qualquer duração)</label>
+  <div class="grid2"><input id="fNmin" type="number" min="1" placeholder="mínimo"><input id="fNmax" type="number" min="1" placeholder="máximo"></div>
+  <label>Avisar quando ficar abaixo de (R$ por pessoa, opcional)</label>
+  <input id="fAlvo" type="number" inputmode="numeric" placeholder="ou deixe o app decidir (15% abaixo do normal)">
+  <div class="btns"><button class="btn b1" id="salvar">Salvar e buscar</button></div>
+</div></div>
+
+<div class="sheet" id="sheetConfig"><div>
+  <div class="row"><b style="font-size:18px">Ajustes</b><button class="icon" data-close>✕</button></div>
+  <label>Alertas no Telegram</label>
+  <div id="tgStatus" class="mini"></div>
+  <div class="btns"><a class="btn b1" id="btnTg" target="_blank">Conectar Telegram</a></div>
+  <div id="admin" hidden>
+    <label>Convidar pessoa (e-mail)</label>
+    <div class="row"><input id="fConvite" type="email" placeholder="email@exemplo.com"><button class="btn b1" style="flex:0 0 auto" id="convidar">Convidar</button></div>
+    <div id="convidados" class="mini" style="margin-top:8px"></div>
+  </div>
+  <p class="mini">Para instalar: no iPhone, toque em Compartilhar → “Adicionar à Tela de Início”. No Android, menu ⋮ → “Instalar app”.</p>
+  <div class="btns"><button class="btn b3" id="sair">Sair</button></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const CONFIG = {
+  supabaseUrl: "https://lniknpzkkbmuxabltbms.supabase.co",
+  supabaseAnonKey: "sb_publishable_pz8b5wVQBO8aiy21NLy3FA_9llsaV0h",
+  botUsuario: "VinFinanceBot",
+  marker: "__TP_MARKER__",
+};
+const sb = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+const $ = (s) => document.querySelector(s);
+const brl = (v) => "R$ " + Math.round(v).toLocaleString("pt-BR");
+const dBR = (iso) => { const [y,m,d] = iso.split("-"); return `${d}/${m}`; };
+const ATALHOS = [["BSB","Brasília"],["SAO","São Paulo"],["VIX","Vitória"],["BHZ","Belo Horizonte"],["MIA","Miami"],["RIO","Rio de Janeiro"]];
+let usuario = null, perfil = null, destinoSel = null;
+
+function linkCompra(o, pax) {
+  if (o.link) {
+    const [caminho, q = ""] = o.link.split("?");
+    const qs = new URLSearchParams(q); qs.set("currency","brl"); qs.set("locale","pt");
+    if (CONFIG.marker && !CONFIG.marker.startsWith("__")) qs.set("marker", CONFIG.marker);
+    return "https://www.aviasales.com" + caminho.replace(/\d$/, String(pax)) + "?" + qs;
+  }
+  return linkGoogle(o);
+}
+function linkGoogle(o) {
+  const q = `Flights from ${o.origem} to ${o.destino} on ${o.ida} through ${o.volta}`;
+  return "https://www.google.com/travel/flights?q=" + encodeURIComponent(q) + "&curr=BRL&hl=pt-BR";
+}
+function spark(pts) {
+  if (pts.length < 2) return "";
+  const v = pts.map(p => +p.menor_preco), mn = Math.min(...v), mx = Math.max(...v), w = 300, h = 46;
+  const xy = v.map((y,i) => `${(i/(v.length-1))*w},${h-4-((y-mn)/((mx-mn)||1))*(h-8)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="#0b5cff" stroke-width="2.5" points="${xy}"/></svg>
+    <div class="row mini"><span>${pts.length} dias de histórico</span><span>mín ${brl(mn)} · máx ${brl(mx)}</span></div>`;
+}
+
+async function tela() {
+  const { data: { session } } = await sb.auth.getSession();
+  usuario = session?.user ?? null;
+  if (!usuario) return telaLogin();
+  $("#quem").textContent = usuario.email;
+  $("#btnNovo").hidden = false; $("#btnConfig").hidden = false;
+  const { data: p } = await sb.from("perfis").select("*").eq("id", usuario.id).maybeSingle();
+  perfil = p;
+  await listar();
+}
+
+function telaLogin(erro) {
+  $("#btnNovo").hidden = true; $("#btnConfig").hidden = true; $("#quem").textContent = "";
+  $("#app").innerHTML = `<div class="card">
+    <b style="font-size:18px">Entrar</b>
+    <p class="mini">Digite seu e-mail. Você recebe um link para entrar (só para convidados).</p>
+    ${erro ? `<div class="msg">${erro}</div>` : ""}
+    <input id="email" type="email" placeholder="seu@email.com" autocomplete="email">
+    <div class="btns"><button class="btn b1" id="entrar">Receber link de acesso</button></div></div>`;
+  $("#entrar").onclick = async () => {
+    const email = $("#email").value.trim(); if (!email) return;
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    $("#app").innerHTML = error
+      ? `<div class="card"><div class="msg">Não deu: ${error.message.includes("convidado") || error.status === 500 ? "esse e-mail ainda não foi convidado. Peça ao Vinicius." : error.message}</div><button class="btn b2" onclick="telaLogin()">Voltar</button></div>`
+      : `<div class="card center">📬<br><b>Confira seu e-mail</b><p class="mini">Abra o link enviado para ${email} neste mesmo celular.</p></div>`;
+  };
+}
+
+async function listar() {
+  const { data: alertas } = await sb.from("alertas").select("*").order("criado_em");
+  if (!alertas?.length) {
+    $("#app").innerHTML = `<div class="card center"><b>Nenhum destino ainda</b><p class="mini">Toque em “+ Destino”. O app testa todas as datas dos próximos 12 meses e mostra a combinação mais barata.</p></div>`;
+    return;
+  }
+  const desde = new Date(Date.now() - 90*864e5).toISOString().slice(0,10);
+  let html = perfil && !perfil.telegram_chat_id
+    ? `<div class="msg">Conecte o Telegram em ⚙️ Ajustes para receber os alertas de preço baixo.</div>` : "";
+  for (const a of alertas) {
+    let q = sb.from("ofertas").select("*").eq("origem", a.origem).eq("destino", a.destino);
+    if (a.noites_min) q = q.gte("noites", a.noites_min);
+    if (a.noites_max) q = q.lte("noites", a.noites_max);
+    const [{ data: ofs }, { data: hist }] = await Promise.all([
+      q.order("preco").limit(10),
+      sb.from("historico").select("dia,menor_preco").eq("origem", a.origem).eq("destino", a.destino).gte("dia", desde).order("dia"),
+    ]);
+    const nome = a.destino_nome || a.destino, pax = a.passageiros;
+    const durac = a.noites_min || a.noites_max ? `${a.noites_min || 1}–${a.noites_max || "∞"} noites` : "qualquer duração";
+    if (!ofs?.length) {
+      html += `<div class="card"><div class="row"><span class="dest">${nome}</span><span class="tag n">buscando…</span></div>
+        <div class="mini">${a.origem} → ${a.destino} · ${pax} pax · ${durac}</div>
+        <p class="mini">A primeira busca deste destino roda em até 15 minutos. Volte daqui a pouco.</p>
+        <div class="btns"><button class="btn b3" data-del="${a.id}">Remover</button></div></div>`;
+      continue;
+    }
+    const m = ofs[0], preco = +m.preco;
+    const media = hist?.length ? hist.reduce((s,h)=>s+ +h.menor_preco,0)/hist.length : null;
+    const tag = media && preco <= media*0.9 ? `<span class="tag">${Math.round((1-preco/media)*100)}% abaixo da média</span>` : `<span class="tag n">${pax} pax</span>`;
+    html += `<div class="card">
+      <div class="row"><span class="dest">${nome}</span>${tag}</div>
+      <div class="mini">${a.origem} → ${a.destino} · ${durac}</div>
+      <div class="row" style="margin-top:10px;align-items:flex-end">
+        <div><div class="preco">${brl(preco)}</div><div class="mini">por pessoa · ${brl(preco*pax)} para ${pax}</div></div>
+        <div style="text-align:right"><b>${dBR(m.ida)} → ${dBR(m.volta)}</b><div class="mini">${m.noites} noites · ${m.companhia || "várias"} · ${m.paradas ? m.paradas+" parada(s)" : "direto"}</div></div>
+      </div>
+      ${spark(hist || [])}
+      <div class="btns"><a class="btn b1" href="${linkCompra(m, pax)}" target="_blank" rel="noopener">Comprar</a>
+        <a class="btn b2" href="${linkGoogle(m)}" target="_blank" rel="noopener">Google Flights</a></div>
+      <details><summary>Outras datas baratas ▾</summary><table>${ofs.slice(1).map(o =>
+        `<tr><td>${dBR(o.ida)} → ${dBR(o.volta)}<div class="mini">${o.noites} noites · ${o.companhia}</div></td>
+         <td class="r">${brl(+o.preco)}</td><td class="r"><a href="${linkCompra(o, pax)}" target="_blank" rel="noopener">Comprar</a></td></tr>`).join("")}
+        </table>
+        <div class="btns"><button class="btn b3" data-del="${a.id}">Remover destino</button></div></details>
+    </div>`;
+  }
+  html += `<p class="mini center">Preços por pessoa, ida e volta, de buscas recentes. O valor final é confirmado na hora da compra.</p>`;
+  $("#app").innerHTML = html;
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("Parar de acompanhar este destino?")) return;
+    await sb.from("alertas").delete().eq("id", b.dataset.del); listar();
+  });
+}
+
+// ---------- novo destino ----------
+$("#btnNovo").onclick = () => { destinoSel = null; $("#fDestino").value = ""; $("#sheetNovo").classList.add("on"); };
+$("#atalhos").innerHTML = ATALHOS.map(([c,n]) => `<span class="chip" data-c="${c}" data-n="${n}">${n}</span>`).join("");
+$("#atalhos").onclick = (e) => { const c = e.target.dataset.c; if (!c) return; destinoSel = { code: c, name: e.target.dataset.n }; $("#fDestino").value = `${e.target.dataset.n} (${c})`; $("#sug").hidden = true; };
+let t;
+$("#fDestino").oninput = () => {
+  clearTimeout(t); destinoSel = null; const termo = $("#fDestino").value.trim();
+  if (termo.length < 2) { $("#sug").hidden = true; return; }
+  t = setTimeout(async () => {
+    try {
+      const r = await fetch(`https://autocomplete.travelpayouts.com/places2?term=${encodeURIComponent(termo)}&locale=pt&types[]=city&types[]=airport`);
+      const lista = (await r.json()).slice(0, 6);
+      $("#sug").innerHTML = lista.map(p => `<div data-c="${p.code}" data-n="${p.name}">${p.name}${p.country_name ? ", "+p.country_name : ""} <span class="mini">(${p.code})</span></div>`).join("");
+      $("#sug").hidden = !lista.length;
+    } catch { $("#sug").hidden = true; }
+  }, 250);
+};
+$("#sug").onclick = (e) => { const d = e.target.closest("[data-c]"); if (!d) return; destinoSel = { code: d.dataset.c, name: d.dataset.n }; $("#fDestino").value = `${d.dataset.n} (${d.dataset.c})`; $("#sug").hidden = true; };
+$("#salvar").onclick = async () => {
+  let d = destinoSel;
+  const txt = $("#fDestino").value.trim().toUpperCase();
+  if (!d && /^[A-Z]{3}$/.test(txt)) d = { code: txt, name: txt };
+  if (!d) return alert("Escolha o destino na lista.");
+  const num = (s) => $(s).value ? +$(s).value : null;
+  const { error } = await sb.from("alertas").insert({
+    origem: $("#fOrigem").value.trim().toUpperCase() || "MAO", destino: d.code, destino_nome: d.name,
+    passageiros: +$("#fPax").value, noites_min: num("#fNmin"), noites_max: num("#fNmax"), preco_alvo: num("#fAlvo"),
+  });
+  if (error) return alert(error.message);
+  $("#sheetNovo").classList.remove("on");
+  listar();
+};
+
+// ---------- ajustes ----------
+$("#btnConfig").onclick = async () => {
+  $("#sheetConfig").classList.add("on");
+  $("#tgStatus").textContent = perfil?.telegram_chat_id ? "✅ Conectado. Os alertas chegam no seu Telegram." : "Ainda não conectado.";
+  $("#btnTg").href = `https://t.me/${CONFIG.botUsuario}?start=${perfil?.codigo_telegram || ""}`;
+  $("#btnTg").textContent = perfil?.telegram_chat_id ? "Reconectar Telegram" : "Conectar Telegram";
+  const { data: conv } = await sb.from("convidados").select("*").order("criado_em");
+  $("#admin").hidden = !conv?.length;
+  $("#convidados").innerHTML = (conv || []).map(c => `• ${c.email}${c.admin ? " (admin)" : ""}`).join("<br>");
+};
+$("#convidar").onclick = async () => {
+  const email = $("#fConvite").value.trim().toLowerCase(); if (!email) return;
+  const { error } = await sb.from("convidados").insert({ email });
+  if (error) return alert(error.message);
+  $("#fConvite").value = ""; $("#btnConfig").onclick();
+  alert(`Convite liberado. Mande o link do app para ${email}: ${location.href.split("#")[0]}`);
+};
+$("#sair").onclick = async () => { await sb.auth.signOut(); $("#sheetConfig").classList.remove("on"); tela(); };
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".sheet").classList.remove("on"));
+document.querySelectorAll(".sheet").forEach(s => s.onclick = (e) => { if (e.target === s) s.classList.remove("on"); });
+
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") tela(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && usuario) listar(); });
+tela();
+</script>
+</body>
+</html>
