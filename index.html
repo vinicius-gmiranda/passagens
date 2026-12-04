@@ -29,6 +29,8 @@
   .b1{background:var(--pri);color:#fff}.b2{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}
   .b3{background:transparent;color:var(--sub);border:1px solid var(--bd);flex:0 0 auto;padding:12px 14px}
   .mini{font-size:14px;color:var(--sub)}
+  .milhas{margin-top:12px;padding:10px 12px;border-radius:12px;background:#f4f6fb}
+  .milhas .btns{margin-top:8px}.milhas .btn{padding:9px 6px;font-size:14px}
   details summary{cursor:pointer;color:var(--pri);font-size:14px;margin-top:10px;list-style:none}
   table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
   td{padding:7px 4px;border-top:1px solid var(--bd)} td.r{text-align:right;font-weight:700}
@@ -80,6 +82,9 @@
   <label>Alertas no Telegram</label>
   <div id="tgStatus" class="mini"></div>
   <div class="btns"><a class="btn b1" id="btnTg" target="_blank">Conectar Telegram</a></div>
+  <label>Quanto você paga por 1.000 milhas (R$)</label>
+  <input id="fMilheiro" type="number" inputmode="decimal" step="0.5" placeholder="ex.: 18">
+  <div class="mini">Usado para mostrar até quantas milhas vale a pena trocar pelo preço em dinheiro. Fica salvo neste aparelho.</div>
   <div id="admin" hidden>
     <label>Convidar pessoa (e-mail)</label>
     <div class="row"><input id="fConvite" type="email" placeholder="email@exemplo.com"><button class="btn b1" style="flex:0 0 auto" id="convidar">Convidar</button></div>
@@ -112,6 +117,35 @@ function linkCompra(o, pax) {
     return "https://www.aviasales.com" + caminho.replace(/\d$/, String(pax)) + "?" + qs;
   }
   return linkGoogle(o);
+}
+const AEROPORTO = { SAO: "GRU", BHZ: "CNF", RIO: "GIG" };
+const apt = (c) => AEROPORTO[c] || c;
+function getMilheiro() { try { return +localStorage.getItem("milheiro") || 0; } catch (e) { return 0; } }
+function setMilheiro(v) { try { localStorage.setItem("milheiro", String(v || "")); } catch (e) {} }
+function linksMilhas(o, pax) {
+  const de = apt(o.origem), para = apt(o.destino);
+  const ms = (iso) => new Date(iso + "T12:00:00").getTime();
+  const us = (iso) => { const [y,m,d] = iso.split("-"); return `${m}/${d}/${y}`; };
+  const smiles = "https://www.smiles.com.br/mfe/emissao-passagem/?" + new URLSearchParams({
+    adults: pax, children: 0, infants: 0, cabin: "ALL", tripType: 1, segments: 1, searchType: "g3", isFlexibleDateChecked: false,
+    originAirportCode: de, destinationAirportCode: para, departureDate: ms(o.ida), returnDate: ms(o.volta), "novo-resultado-voos": true });
+  const latam = "https://www.latamairlines.com/br/pt/oferta-voos?" + new URLSearchParams({
+    origin: de, destination: para, outbound: o.ida + "T12:00:00.000Z", inbound: o.volta + "T12:00:00.000Z",
+    adt: pax, chd: 0, inf: 0, trip: "RT", cabin: "Economy", redemption: true, sort: "RECOMMENDED" });
+  const azul = "https://www.voeazul.com.br/br/pt/home/selecao-voo?" + new URLSearchParams({
+    "c[0].ds": de, "c[0].std": us(o.ida), "c[0].as": para, "c[1].ds": para, "c[1].std": us(o.volta), "c[1].as": de,
+    "p[0].t": "ADT", "p[0].c": pax, "p[0].cp": false, "f.dl": 3, "f.dr": 3, cc: "PTS" });
+  return { smiles, latam, azul };
+}
+function blocoMilhas(o, pax) {
+  const l = linksMilhas(o, pax), mil = getMilheiro(), total = +o.preco * pax;
+  const conta = mil > 0
+    ? `Milhas compensam se custarem <b>até ${Math.floor(total / mil).toLocaleString("pt-BR")} mil milhas</b> + taxas${pax > 1 ? ` (total para ${pax})` : ""}, pagando R$ ${mil.toLocaleString("pt-BR")} o milheiro.`
+    : `Informe em ⚙️ Ajustes quanto você paga no milheiro e eu calculo até quantas milhas compensa.`;
+  return `<div class="milhas"><div class="mini">✈️ ${conta}</div>
+    <div class="btns"><a class="btn b2" href="${l.smiles}" target="_blank" rel="noopener">Smiles</a>
+    <a class="btn b2" href="${l.latam}" target="_blank" rel="noopener">LATAM Pass</a>
+    <a class="btn b2" href="${l.azul}" target="_blank" rel="noopener">Azul</a></div></div>`;
 }
 function linkGoogle(o) {
   const q = `Flights from ${o.origem} to ${o.destino} on ${o.ida} through ${o.volta}`;
@@ -192,6 +226,7 @@ async function listar() {
       ${spark(hist || [])}
       <div class="btns"><a class="btn b1" href="${linkCompra(m, pax)}" target="_blank" rel="noopener">Comprar</a>
         <a class="btn b2" href="${linkGoogle(m)}" target="_blank" rel="noopener">Google Flights</a></div>
+      ${blocoMilhas(m, pax)}
       <details><summary>Outras datas baratas ▾</summary><table>${ofs.slice(1).map(o =>
         `<tr><td>${dBR(o.ida)} → ${dBR(o.volta)}<div class="mini">${o.noites} noites · ${o.companhia}</div></td>
          <td class="r">${brl(+o.preco)}</td><td class="r"><a href="${linkCompra(o, pax)}" target="_blank" rel="noopener">Comprar</a></td></tr>`).join("")}
@@ -243,6 +278,7 @@ $("#salvar").onclick = async () => {
 // ---------- ajustes ----------
 $("#btnConfig").onclick = async () => {
   $("#sheetConfig").classList.add("on");
+  $("#fMilheiro").value = getMilheiro() || "";
   $("#tgStatus").textContent = perfil?.telegram_chat_id ? "✅ Conectado. Os alertas chegam no seu Telegram." : "Ainda não conectado.";
   $("#btnTg").href = `https://t.me/${CONFIG.botUsuario}?start=${perfil?.codigo_telegram || ""}`;
   $("#btnTg").textContent = perfil?.telegram_chat_id ? "Reconectar Telegram" : "Conectar Telegram";
@@ -257,6 +293,7 @@ $("#convidar").onclick = async () => {
   $("#fConvite").value = ""; $("#btnConfig").onclick();
   alert(`Convite liberado. Mande o link do app para ${email}: ${location.href.split("#")[0]}`);
 };
+$("#fMilheiro").onchange = () => { setMilheiro(+$("#fMilheiro").value || ""); listar(); };
 $("#sair").onclick = async () => { await sb.auth.signOut(); $("#sheetConfig").classList.remove("on"); tela(); };
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".sheet").classList.remove("on"));
 document.querySelectorAll(".sheet").forEach(s => s.onclick = (e) => { if (e.target === s) s.classList.remove("on"); });
