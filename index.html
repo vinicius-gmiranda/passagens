@@ -48,7 +48,13 @@
   .sug div{padding:10px 12px;border-top:1px solid var(--bd);cursor:pointer}.sug div:first-child{border-top:0}
   .center{text-align:center;padding:40px 10px}
   .icon{background:none;border:0;font-size:22px;color:var(--txt);cursor:pointer}
-  svg.spark{width:100%;height:46px;margin-top:10px}
+  .graf{margin-top:12px;padding:10px 10px 8px;border:1px solid var(--bd);border-radius:12px}
+  .gsvg{width:100%;height:auto;display:block;margin:6px 0}
+  .gsvg .ln{fill:none;stroke:#0b5cff;stroke-width:2.2;stroke-linejoin:round}
+  .gsvg .area{fill:rgba(11,92,255,.08)}
+  .gsvg .pt{fill:#0b5cff}.gsvg .pt.ult{fill:#fff;stroke:#0b5cff;stroke-width:2.5}
+  .gsvg .grid{stroke:var(--bd);stroke-width:1}.gsvg .med{stroke:#8a94a6;stroke-width:1;stroke-dasharray:4 4}
+  .gsvg .ax{font-size:10px;fill:#8a94a6}
   .msg{padding:12px;border-radius:12px;background:#fff4e5;color:#8a5300;font-size:14px;margin:12px 0}
 </style>
 </head>
@@ -158,11 +164,33 @@ function linkGoogle(o) {
   return "https://www.google.com/travel/flights?q=" + encodeURIComponent(q) + "&curr=BRL&hl=pt-BR";
 }
 function spark(pts) {
-  if (pts.length < 2) return "";
-  const v = pts.map(p => +p.menor_preco), mn = Math.min(...v), mx = Math.max(...v), w = 300, h = 46;
-  const xy = v.map((y,i) => `${(i/(v.length-1))*w},${h-4-((y-mn)/((mx-mn)||1))*(h-8)}`).join(" ");
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="#0b5cff" stroke-width="2.5" points="${xy}"/></svg>
-    <div class="row mini"><span>${pts.length} dias de histórico</span><span>mín ${brl(mn)} · máx ${brl(mx)}</span></div>`;
+  if (!pts.length) return "";
+  const v = pts.map(p => +p.menor_preco);
+  if (pts.length < 2) return `<div class="graf"><div class="mini">📈 Histórico começou em ${dBR(pts[0].dia)} (${brl(v[0])}). O gráfico aparece a partir do 2º dia.</div></div>`;
+  const W = 340, H = 150, L = 46, R = 10, T = 12, B = 24, n = v.length;
+  const mn = Math.min(...v), mx = Math.max(...v), media = v.reduce((s,x)=>s+x,0)/n;
+  const pad = (mx - mn) * 0.12 || mx * 0.05, lo = mn - pad, hi = mx + pad;
+  const X = (i) => L + (i/(n-1)) * (W-L-R), Y = (y) => T + (1-(y-lo)/(hi-lo)) * (H-T-B);
+  const linha = v.map((y,i) => `${X(i).toFixed(1)},${Y(y).toFixed(1)}`).join(" ");
+  const area = `${L},${H-B} ${linha} ${W-R},${H-B}`;
+  const id = "g" + Math.random().toString(36).slice(2,8);
+  const ticks = [mx, media, mn].map(y => `<text x="${L-6}" y="${Y(y)+4}" text-anchor="end" class="ax">${(y/1000).toFixed(1).replace(".",",")}k</text>`).join("");
+  const idxX = [...new Set([0, Math.floor((n-1)/2), n-1])];
+  const datas = idxX.map(i => `<text x="${X(i)}" y="${H-6}" text-anchor="${i===0?"start":i===n-1?"end":"middle"}" class="ax">${dBR(pts[i].dia)}</text>`).join("");
+  const pontos = v.map((y,i) => `<circle cx="${X(i)}" cy="${Y(y)}" r="${i===n-1?4.5:n>40?0:3}" class="pt${i===n-1?" ult":""}"/>
+    <rect x="${X(i)-(W-L-R)/(2*(n-1))}" y="${T}" width="${(W-L-R)/(n-1)}" height="${H-T-B}" fill="transparent"
+      onclick="document.getElementById('${id}').textContent='${dBR(pts[i].dia)}: ${brl(y)}'"/>`).join("");
+  const varia = v[n-1] - v[0], pct = Math.round(varia / v[0] * 100);
+  return `<div class="graf">
+    <div class="row mini"><span>📈 Menor preço por dia (por pessoa)</span><span id="${id}">toque no gráfico</span></div>
+    <svg viewBox="0 0 ${W} ${H}" class="gsvg">
+      <line x1="${L}" x2="${W-R}" y1="${Y(mx)}" y2="${Y(mx)}" class="grid"/><line x1="${L}" x2="${W-R}" y1="${Y(mn)}" y2="${Y(mn)}" class="grid"/>
+      <line x1="${L}" x2="${W-R}" y1="${Y(media)}" y2="${Y(media)}" class="med"/>
+      <polygon points="${area}" class="area"/><polyline points="${linha}" class="ln"/>${pontos}${ticks}${datas}
+    </svg>
+    <div class="row mini"><span>${n} dias · média ${brl(media)}</span><span>mín ${brl(mn)} · máx ${brl(mx)}</span></div>
+    <div class="mini">Desde ${dBR(pts[0].dia)}: <b style="color:${varia<=0?"var(--ok)":"#c0392b"}">${varia<=0?"▼":"▲"} ${brl(Math.abs(varia))} (${pct>0?"+":""}${pct}%)</b> · linha tracejada = média</div>
+  </div>`;
 }
 
 async function tela() {
