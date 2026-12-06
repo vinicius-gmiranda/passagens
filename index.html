@@ -29,6 +29,8 @@
   .b1{background:var(--pri);color:#fff}.b2{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}
   .b3{background:transparent;color:var(--sub);border:1px solid var(--bd);flex:0 0 auto;padding:12px 14px}
   .mini{font-size:14px;color:var(--sub)}
+  .atual{font-size:12.5px;margin-top:3px}
+  .card.status{padding:12px 16px}
   .milhas{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.08)}
   .milhas .btns{margin-top:8px}.milhas .btn{padding:9px 6px;font-size:14px}
   details summary{cursor:pointer;color:var(--pri);font-size:14px;margin-top:10px;list-style:none}
@@ -159,6 +161,23 @@ function blocoMilhas(o, pax) {
     : `Informe em ⚙️ Ajustes quanto você paga no milheiro de cada programa e eu calculo até quantas milhas compensa.`;
   return `<div class="milhas"><div class="mini">✈️ ${txt}</div><div class="btns">${botoes}</div></div>`;
 }
+const TIPO = { rapida: "rápida", completa: "completa", nova: "1ª busca" };
+function quandoBR(iso) {
+  const d = new Date(iso), h = new Date(), ont = new Date(Date.now() - 864e5);
+  const hm = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === h.toDateString()) return `hoje às ${hm}`;
+  if (d.toDateString() === ont.toDateString()) return `ontem às ${hm}`;
+  return `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${hm}`;
+}
+function proximaBusca() {
+  // horários de Manaus (UTC-4); o GitHub costuma atrasar de 10 a 60 min
+  const agenda = [[7,37,"rápida"],[13,37,"rápida"],[19,7,"completa"]];
+  const agora = new Date(), manaus = new Date(agora.getTime() + (agora.getTimezoneOffset() - 240) * 6e4);
+  const min = manaus.getHours() * 60 + manaus.getMinutes();
+  const p = agenda.find(([hh, mm]) => hh * 60 + mm > min) || agenda[0];
+  const dia = agenda.includes(p) && p[0] * 60 + p[1] > min ? "hoje" : "amanhã";
+  return `${p[2]} ${dia} por volta das ${String(p[0]).padStart(2,"0")}:${String(p[1]).padStart(2,"0")}`;
+}
 function linkGoogle(o) {
   const q = `Flights from ${o.origem} to ${o.destino} on ${o.ida} through ${o.volta}`;
   return "https://www.google.com/travel/flights?q=" + encodeURIComponent(q) + "&curr=BRL&hl=pt-BR";
@@ -230,6 +249,12 @@ async function listar() {
   const desde = new Date(Date.now() - 90*864e5).toISOString().slice(0,10);
   let html = perfil && !perfil.telegram_chat_id
     ? `<div class="msg">Conecte o Telegram em ⚙️ Ajustes para receber os alertas de preço baixo.</div>` : "";
+  const { data: buscas } = await sb.from("buscas").select("tipo,destino,quando")
+    .gte("quando", new Date(Date.now() - 4*864e5).toISOString()).order("quando", { ascending: false }).limit(300);
+  const ultima = (f) => (buscas || []).find(f);
+  const uR = ultima(b => b.tipo === "rapida"), uC = ultima(b => b.tipo === "completa");
+  html += `<div class="card status"><div class="row"><b>🔄 Buscas</b><span class="mini">próxima: ${proximaBusca()}</span></div>
+    <div class="mini" style="margin-top:6px">Última completa: <b>${uC ? quandoBR(uC.quando) : "—"}</b> · Última rápida: <b>${uR ? quandoBR(uR.quando) : "—"}</b></div></div>`;
   for (const a of alertas) {
     let q = sb.from("ofertas").select("*").eq("origem", a.origem).eq("destino", a.destino);
     if (a.noites_min) q = q.gte("noites", a.noites_min);
@@ -253,6 +278,7 @@ async function listar() {
     html += `<div class="card">
       <div class="row"><span class="dest">${nome}</span>${tag}</div>
       <div class="mini">${a.origem} → ${a.destino} · ${durac}</div>
+      ${(() => { const u = ultima(b => b.destino === a.destino); return u ? `<div class="mini atual">🕒 Atualizado ${quandoBR(u.quando)} (busca ${TIPO[u.tipo] || u.tipo})</div>` : ""; })()}
       <div class="row" style="margin-top:10px;align-items:flex-end">
         <div><div class="preco">${brl(preco)}</div><div class="mini">por pessoa · ${brl(preco*pax)} para ${pax}</div></div>
         <div style="text-align:right"><b>${dBR(m.ida)} → ${dBR(m.volta)}</b><div class="mini">${m.noites} noites · ${m.companhia || "várias"} · ${m.paradas ? m.paradas+" parada(s)" : "direto"}</div></div>
