@@ -57,6 +57,8 @@
   .gsvg .pt{fill:#0b5cff}.gsvg .pt.ult{fill:#fff;stroke:#0b5cff;stroke-width:2.5}
   .gsvg .grid{stroke:var(--bd);stroke-width:1}.gsvg .med{stroke:#8a94a6;stroke-width:1;stroke-dasharray:4 4}
   .gsvg .ax{font-size:10px;fill:#8a94a6}
+  .gsvg .vl{font-size:9.5px;fill:#5b6578;font-weight:600}.gsvg .vl.min{fill:var(--ok);font-size:10.5px;font-weight:800}
+  .gsvg .pt.pmin{fill:var(--ok);stroke:#fff;stroke-width:1.5}
   .msg{padding:12px;border-radius:12px;background:#fff4e5;color:#8a5300;font-size:14px;margin:12px 0}
 </style>
 </head>
@@ -182,11 +184,19 @@ function linkGoogle(o) {
   const q = `Flights from ${o.origem} to ${o.destino} on ${o.ida} through ${o.volta}`;
   return "https://www.google.com/travel/flights?q=" + encodeURIComponent(q) + "&curr=BRL&hl=pt-BR";
 }
+function comHoje(hist, m) {
+  // garante que o ponto de hoje seja o menor preço disponível agora
+  const hoje = new Date(Date.now() - 4*36e5).toISOString().slice(0,10), p = +m.preco, out = hist.slice();
+  const ult = out[out.length-1];
+  if (ult && ult.dia === hoje) { if (p < +ult.menor_preco) out[out.length-1] = { dia: hoje, menor_preco: p, ida: m.ida, volta: m.volta }; }
+  else out.push({ dia: hoje, menor_preco: p, ida: m.ida, volta: m.volta });
+  return out;
+}
 function spark(pts) {
   if (!pts.length) return "";
   const v = pts.map(p => +p.menor_preco);
   if (pts.length < 2) return `<div class="graf"><div class="mini">📈 Histórico começou em ${dBR(pts[0].dia)} (${brl(v[0])}). O gráfico aparece a partir do 2º dia.</div></div>`;
-  const W = 340, H = 150, L = 50, R = 10, T = 12, B = 24, n = v.length;
+  const W = 340, H = 170, L = 50, R = 10, T = 22, B = 36, n = v.length;
   const mn = Math.min(...v), mx = Math.max(...v), media = v.reduce((s,x)=>s+x,0)/n;
   const pad = (mx - mn) * 0.12 || mx * 0.05, lo = mn - pad, hi = mx + pad;
   const X = (i) => L + (i/(n-1)) * (W-L-R), Y = (y) => T + (1-(y-lo)/(hi-lo)) * (H-T-B);
@@ -196,7 +206,10 @@ function spark(pts) {
   const ticks = [mx, media, mn].map(y => `<text x="${L-6}" y="${Y(y)+4}" text-anchor="end" class="ax">${Math.round(y).toLocaleString("pt-BR")}</text>`).join("");
   const idxX = [...new Set([0, Math.floor((n-1)/2), n-1])];
   const datas = idxX.map(i => `<text x="${X(i)}" y="${H-6}" text-anchor="${i===0?"start":i===n-1?"end":"middle"}" class="ax">${dBR(pts[i].dia)}</text>`).join("");
-  const pontos = v.map((y,i) => `<circle cx="${X(i)}" cy="${Y(y)}" r="${i===n-1?4.5:n>40?0:3}" class="pt${i===n-1?" ult":""}"/>
+  const iMin = v.indexOf(mn), iMax = v.lastIndexOf(mx);
+  const rot = (i) => n <= 10 || i === iMin || i === iMax || i === n-1;
+  const etiquetas = v.map((y,i) => !rot(i) ? "" : `<text x="${Math.min(Math.max(X(i), L+14), W-R-14)}" y="${i===iMin ? Y(y)+16 : Y(y)-8}" text-anchor="middle" class="vl${i===iMin?" min":""}">${Math.round(y).toLocaleString("pt-BR")}</text>`).join("");
+  const pontos = v.map((y,i) => `<circle cx="${X(i)}" cy="${Y(y)}" r="${i===iMin?5:i===n-1?4.5:n>40?0:3}" class="pt${i===iMin?" pmin":i===n-1?" ult":""}"/>
     <rect x="${X(i)-(W-L-R)/(2*(n-1))}" y="${T}" width="${(W-L-R)/(n-1)}" height="${H-T-B}" fill="transparent"
       onclick="document.getElementById('${id}').textContent='${dBR(pts[i].dia)}: ${brl(y)}'"/>`).join("");
   const varia = v[n-1] - v[0], pct = Math.round(varia / v[0] * 100);
@@ -205,9 +218,10 @@ function spark(pts) {
     <svg viewBox="0 0 ${W} ${H}" class="gsvg">
       <line x1="${L}" x2="${W-R}" y1="${Y(mx)}" y2="${Y(mx)}" class="grid"/><line x1="${L}" x2="${W-R}" y1="${Y(mn)}" y2="${Y(mn)}" class="grid"/>
       <line x1="${L}" x2="${W-R}" y1="${Y(media)}" y2="${Y(media)}" class="med"/>
-      <polygon points="${area}" class="area"/><polyline points="${linha}" class="ln"/>${pontos}${ticks}${datas}
+      <polygon points="${area}" class="area"/><polyline points="${linha}" class="ln"/>${pontos}${etiquetas}${ticks}${datas}
     </svg>
-    <div class="row mini"><span>${n} dias · média ${brl(media)}</span><span>mín ${brl(mn)} · máx ${brl(mx)}</span></div>
+    <div class="mini">🏷️ Menor valor encontrado: <b style="color:var(--ok)">${brl(mn)}</b> em ${dBR(pts[iMin].dia)}${pts[iMin].ida ? ` (voo ${dBR(pts[iMin].ida)} → ${dBR(pts[iMin].volta)})` : ""}</div>
+    <div class="row mini"><span>${n} dias · média ${brl(media)}</span><span>máx ${brl(mx)}</span></div>
     <div class="mini">Desde ${dBR(pts[0].dia)}: <b style="color:${varia<=0?"var(--ok)":"#c0392b"}">${varia<=0?"▼":"▲"} ${brl(Math.abs(varia))} (${pct>0?"+":""}${pct}%)</b> · linha tracejada = média</div>
   </div>`;
 }
@@ -261,7 +275,7 @@ async function listar() {
     if (a.noites_max) q = q.lte("noites", a.noites_max);
     const [{ data: ofs }, { data: hist }] = await Promise.all([
       q.order("preco").limit(10),
-      sb.from("historico").select("dia,menor_preco").eq("origem", a.origem).eq("destino", a.destino).gte("dia", desde).order("dia"),
+      sb.from("historico").select("dia,menor_preco,ida,volta").eq("origem", a.origem).eq("destino", a.destino).gte("dia", desde).order("dia"),
     ]);
     const nome = a.destino_nome || a.destino, pax = a.passageiros;
     const durac = a.noites_min || a.noites_max ? `${a.noites_min || 1}–${a.noites_max || "∞"} noites` : "qualquer duração";
@@ -283,7 +297,7 @@ async function listar() {
         <div><div class="preco">${brl(preco)}</div><div class="mini">por pessoa · ${brl(preco*pax)} para ${pax}</div></div>
         <div style="text-align:right"><b>${dBR(m.ida)} → ${dBR(m.volta)}</b><div class="mini">${m.noites} noites · ${m.companhia || "várias"} · ${m.paradas ? m.paradas+" parada(s)" : "direto"}</div></div>
       </div>
-      ${spark(hist || [])}
+      ${spark(comHoje(hist || [], m))}
       <div class="btns"><a class="btn b1" href="${linkCompra(m, pax)}" target="_blank" rel="noopener">Comprar</a>
         <a class="btn b2" href="${linkGoogle(m)}" target="_blank" rel="noopener">Google Flights</a></div>
       ${blocoMilhas(m, pax)}
