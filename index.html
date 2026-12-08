@@ -268,6 +268,7 @@ async function listar() {
   const ultima = (f) => (buscas || []).find(f);
   const uR = ultima(b => b.tipo === "rapida"), uC = ultima(b => b.tipo === "completa");
   html += `<div class="card status"><div class="row"><b>🔄 Buscas</b><span class="mini">próxima: ${proximaBusca()}</span></div>
+    <div class="mini" style="margin-top:2px;font-size:12px">↻ Tela atualizada automaticamente às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>
     <div class="mini" style="margin-top:6px">Última completa: <b>${uC ? quandoBR(uC.quando) : "—"}</b> · Última rápida: <b>${uR ? quandoBR(uR.quando) : "—"}</b></div></div>`;
   for (const a of alertas) {
     let q = sb.from("ofertas").select("*").eq("origem", a.origem).eq("destino", a.destino);
@@ -375,6 +376,21 @@ document.querySelectorAll(".sheet").forEach(s => s.onclick = (e) => { if (e.targ
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") tela(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && usuario) listar(); });
+// ---------- atualização automática ----------
+// Recarrega os preços sozinho: ao abrir/voltar para o app e a cada 3 minutos com ele aberto.
+let atualizando = false, ultimaAtualizacao = Date.now();
+async function atualizarSozinho() {
+  if (atualizando || document.hidden || !usuario) return;
+  if (document.querySelector(".sheet.on")) return;          // não mexe enquanto um formulário está aberto
+  atualizando = true;
+  try { await listar(); ultimaAtualizacao = Date.now(); } catch (e) { console.log("atualizar:", e); }
+  atualizando = false;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultimaAtualizacao > 20000) atualizarSozinho(); });
+window.addEventListener("focus", () => { if (Date.now() - ultimaAtualizacao > 20000) atualizarSozinho(); });
+window.addEventListener("pageshow", (e) => { if (e.persisted) atualizarSozinho(); });
+setInterval(atualizarSozinho, 3 * 60 * 1000);
+
 tela();
 </script>
 </body>
