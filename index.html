@@ -72,12 +72,15 @@
 
 <div class="sheet" id="sheetNovo"><div>
   <div class="row"><b style="font-size:18px">Acompanhar destino</b><button class="icon" data-close>✕</button></div>
+  <label>Saindo de onde? (qualquer cidade ou aeroporto do mundo)</label>
+  <input id="fOrigem" placeholder="Ex.: Manaus, São Paulo, Lisboa, JFK" autocomplete="off" value="Manaus (MAO)">
+  <div class="sug" id="sugO" hidden></div>
+  <div class="chips" id="atalhosO"></div>
   <label>Para onde? (cidade ou código do aeroporto)</label>
   <input id="fDestino" placeholder="Ex.: Brasília, São Paulo, Miami" autocomplete="off">
   <div class="sug" id="sug" hidden></div>
   <div class="chips" id="atalhos"></div>
   <div class="grid2">
-    <div><label>Saindo de</label><input id="fOrigem" value="MAO" maxlength="3"></div>
     <div><label>Passageiros</label><select id="fPax"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
   </div>
   <label>Quantas noites? (deixe em branco para qualquer duração)</label>
@@ -118,8 +121,9 @@ const sb = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
 const $ = (s) => document.querySelector(s);
 const brl = (v) => "R$ " + Math.round(v).toLocaleString("pt-BR");
 const dBR = (iso) => { const [y,m,d] = iso.split("-"); return `${d}/${m}`; };
+const ATALHOS_ORIGEM = [["MAO","Manaus"],["GRU","São Paulo (GRU)"],["BSB","Brasília"],["GIG","Rio de Janeiro"],["MIA","Miami"],["LIS","Lisboa"]];
 const ATALHOS = [["BSB","Brasília"],["SAO","São Paulo"],["VIX","Vitória"],["BHZ","Belo Horizonte"],["MIA","Miami"],["RIO","Rio de Janeiro"]];
-let usuario = null, perfil = null, destinoSel = null;
+let usuario = null, perfil = null, destinoSel = null, origemSel = { code: "MAO", name: "Manaus" };
 
 function linkCompra(o, pax) {
   if (o.link) {
@@ -130,7 +134,7 @@ function linkCompra(o, pax) {
   }
   return linkGoogle(o);
 }
-const AEROPORTO = { SAO: "GRU", BHZ: "CNF", RIO: "GIG" };
+const AEROPORTO = { SAO: "GRU", BHZ: "CNF", RIO: "GIG", NYC: "JFK", LON: "LHR", PAR: "CDG", TYO: "NRT", ROM: "FCO", MIL: "MXP", CHI: "ORD", WAS: "IAD", BUE: "EZE" };
 const apt = (c) => AEROPORTO[c] || c;
 const PROGRAMAS = [["smiles","Smiles","mSmiles"],["latam","LATAM Pass","mLatam"],["azul","Azul","mAzul"]];
 function getMilheiro(p) { try { return +localStorage.getItem("milheiro_" + p) || 0; } catch (e) { return 0; } }
@@ -282,7 +286,7 @@ async function listar() {
     const durac = a.noites_min || a.noites_max ? `${a.noites_min || 1}–${a.noites_max || "∞"} noites` : "qualquer duração";
     if (!ofs?.length) {
       html += `<div class="card"><div class="row"><span class="dest">${nome}</span><span class="tag n">buscando…</span></div>
-        <div class="mini">${a.origem} → ${a.destino} · ${pax} pax · ${durac}</div>
+        <div class="mini">${a.origem_nome ? a.origem_nome + " (" + a.origem + ")" : a.origem} → ${a.destino} · ${pax} pax · ${durac}</div>
         <p class="mini">A primeira busca deste destino roda em até 15 minutos. Volte daqui a pouco.</p>
         <div class="btns"><button class="btn b3" data-del="${a.id}">Remover</button></div></div>`;
       continue;
@@ -292,8 +296,8 @@ async function listar() {
     const tag = media && preco <= media*0.9 ? `<span class="tag">${Math.round((1-preco/media)*100)}% abaixo da média</span>` : `<span class="tag n">${pax} pax</span>`;
     html += `<div class="card">
       <div class="row"><span class="dest">${nome}</span>${tag}</div>
-      <div class="mini">${a.origem} → ${a.destino} · ${durac}</div>
-      ${(() => { const u = ultima(b => b.destino === a.destino); return u ? `<div class="mini atual">🕒 Atualizado ${quandoBR(u.quando)} (busca ${TIPO[u.tipo] || u.tipo})</div>` : ""; })()}
+      <div class="mini">${a.origem_nome ? a.origem_nome + " (" + a.origem + ")" : a.origem} → ${a.destino} · ${durac}</div>
+      ${(() => { const u = ultima(b => b.destino === `${a.origem}-${a.destino}`) || ultima(b => b.destino === a.destino && a.origem === "MAO"); return u ? `<div class="mini atual">🕒 Atualizado ${quandoBR(u.quando)} (busca ${TIPO[u.tipo] || u.tipo})</div>` : ""; })()}
       <div class="row" style="margin-top:10px;align-items:flex-end">
         <div><div class="preco">${brl(preco)}</div><div class="mini">por pessoa · ${brl(preco*pax)} para ${pax}</div></div>
         <div style="text-align:right"><b>${dBR(m.ida)} → ${dBR(m.volta)}</b><div class="mini">${m.noites} noites · ${m.companhia || "várias"} · ${m.paradas ? m.paradas+" parada(s)" : "direto"}</div></div>
@@ -318,31 +322,43 @@ async function listar() {
 }
 
 // ---------- novo destino ----------
-$("#btnNovo").onclick = () => { destinoSel = null; $("#fDestino").value = ""; $("#sheetNovo").classList.add("on"); };
-$("#atalhos").innerHTML = ATALHOS.map(([c,n]) => `<span class="chip" data-c="${c}" data-n="${n}">${n}</span>`).join("");
-$("#atalhos").onclick = (e) => { const c = e.target.dataset.c; if (!c) return; destinoSel = { code: c, name: e.target.dataset.n }; $("#fDestino").value = `${e.target.dataset.n} (${c})`; $("#sug").hidden = true; };
-let t;
-$("#fDestino").oninput = () => {
-  clearTimeout(t); destinoSel = null; const termo = $("#fDestino").value.trim();
-  if (termo.length < 2) { $("#sug").hidden = true; return; }
-  t = setTimeout(async () => {
-    try {
-      const r = await fetch(`https://autocomplete.travelpayouts.com/places2?term=${encodeURIComponent(termo)}&locale=pt&types[]=city&types[]=airport`);
-      const lista = (await r.json()).slice(0, 6);
-      $("#sug").innerHTML = lista.map(p => `<div data-c="${p.code}" data-n="${p.name}">${p.name}${p.country_name ? ", "+p.country_name : ""} <span class="mini">(${p.code})</span></div>`).join("");
-      $("#sug").hidden = !lista.length;
-    } catch { $("#sug").hidden = true; }
-  }, 250);
+$("#btnNovo").onclick = () => {
+  destinoSel = null; $("#fDestino").value = "";
+  origemSel = { code: "MAO", name: "Manaus" }; $("#fOrigem").value = "Manaus (MAO)";
+  $("#sheetNovo").classList.add("on");
 };
-$("#sug").onclick = (e) => { const d = e.target.closest("[data-c]"); if (!d) return; destinoSel = { code: d.dataset.c, name: d.dataset.n }; $("#fDestino").value = `${d.dataset.n} (${d.dataset.c})`; $("#sug").hidden = true; };
+// autocomplete de cidades/aeroportos do mundo todo (origem e destino)
+function autocompletar(campo, caixa, atalhos, lista, escolher) {
+  $(atalhos).innerHTML = lista.map(([c,n]) => `<span class="chip" data-c="${c}" data-n="${n}">${n}</span>`).join("");
+  $(atalhos).onclick = (e) => { const c = e.target.dataset.c; if (!c) return; escolher({ code: c, name: e.target.dataset.n }); $(campo).value = `${e.target.dataset.n} (${c})`; $(caixa).hidden = true; };
+  let t;
+  $(campo).onfocus = () => { if (/\([A-Z]{3}\)$/.test($(campo).value)) $(campo).select(); };
+  $(campo).oninput = () => {
+    clearTimeout(t); escolher(null); const termo = $(campo).value.trim();
+    if (termo.length < 2) { $(caixa).hidden = true; return; }
+    t = setTimeout(async () => {
+      try {
+        const r = await fetch(`https://autocomplete.travelpayouts.com/places2?term=${encodeURIComponent(termo)}&locale=pt&types[]=city&types[]=airport`);
+        const itens = (await r.json()).slice(0, 7);
+        $(caixa).innerHTML = itens.map(p => `<div data-c="${p.code}" data-n="${p.name}">${p.type === "airport" ? "✈️ " : "🏙️ "}${p.name}${p.city_name && p.type === "airport" ? " · " + p.city_name : ""}${p.country_name ? ", " + p.country_name : ""} <span class="mini">(${p.code})</span></div>`).join("");
+        $(caixa).hidden = !itens.length;
+      } catch { $(caixa).hidden = true; }
+    }, 250);
+  };
+  $(caixa).onclick = (e) => { const d = e.target.closest("[data-c]"); if (!d) return; escolher({ code: d.dataset.c, name: d.dataset.n }); $(campo).value = `${d.dataset.n} (${d.dataset.c})`; $(caixa).hidden = true; };
+}
+autocompletar("#fOrigem", "#sugO", "#atalhosO", ATALHOS_ORIGEM, (v) => { origemSel = v; });
+autocompletar("#fDestino", "#sug", "#atalhos", ATALHOS, (v) => { destinoSel = v; });
+const codigoDigitado = (sel) => { const t = $(sel).value.trim().toUpperCase(); const m = t.match(/\(([A-Z]{3})\)$/) || t.match(/^([A-Z]{3})$/); return m ? { code: m[1], name: m[1] } : null; };
 $("#salvar").onclick = async () => {
-  let d = destinoSel;
-  const txt = $("#fDestino").value.trim().toUpperCase();
-  if (!d && /^[A-Z]{3}$/.test(txt)) d = { code: txt, name: txt };
-  if (!d) return alert("Escolha o destino na lista.");
+  const o = origemSel || codigoDigitado("#fOrigem");
+  const d = destinoSel || codigoDigitado("#fDestino");
+  if (!o) return alert("Escolha de onde vai sair na lista (ou digite o código do aeroporto, ex.: GRU).");
+  if (!d) return alert("Escolha o destino na lista (ou digite o código do aeroporto, ex.: LIS).");
+  if (o.code === d.code) return alert("Origem e destino são iguais.");
   const num = (s) => $(s).value ? +$(s).value : null;
   const { error } = await sb.from("alertas").insert({
-    origem: $("#fOrigem").value.trim().toUpperCase() || "MAO", destino: d.code, destino_nome: d.name,
+    origem: o.code, origem_nome: o.name, destino: d.code, destino_nome: d.name,
     passageiros: +$("#fPax").value, noites_min: num("#fNmin"), noites_max: num("#fNmax"), preco_alvo: num("#fAlvo"),
   });
   if (error) return alert(error.message);
